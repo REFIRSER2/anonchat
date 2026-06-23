@@ -1,0 +1,78 @@
+{
+  "name": "anonchat-desktop",
+  "version": "0.1.3",
+  "private": true,
+  "description": "AnonChat Desktop Application",
+  "author": "AnonChat",
+  "main": "main.js",
+  "scripts": {
+    "dev": "electron .",
+    "clean": "node -e \"try{require('fs').rmSync('dist-electron',{recursive:true,force:true})}catch(e){}\"",
+    "prebuild": "node -e \"try{require('fs').rmSync('dist-electron',{recursive:true,force:true})}catch(e){}\"",
+    "build": "electron-builder",
+    "build:win": "electron-builder --win",
+    "build:mac": "electron-builder --mac",
+    "build:linux": "electron-builder --linux"
+  },
+  "dependencies": {
+    "electron-is-dev": "^3.0.1",
+    "electron-updater": "^6.1.7",
+    "uiohook-napi": "^1.5.4"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.anonchat.desktop",
+    "productName": "AnonChat",
+    "directories": {
+      "output": "dist-electron"
+    },
+    "files": [
+      "main.js",
+      "app.config.js",
+      "preload.js",
+      "preload-notification.js",
+      "notification.html",
+      "preload-overlay-toast.js",
+      "overlay-toast.html",
+      "splash.html",
+      "audio-helper.html",
+      "icons/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../web/dist",
+        "to": "web"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icons/icon.ico"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "icons/icon.icns.png"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "icons/icon.png"
+    },
+    "publish": {
+      "provider": "generic",
+      "url": "http://YOUR_PUBLIC_IP:3009/anonChat/"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": true,
+      "runAfterFinish": true,
+      "installerSidebar": null,
+      "uninstallerSidebar": null
+    }
+  }
+}

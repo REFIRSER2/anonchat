@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: transparent;
+      overflow: hidden;
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #container {
+      position: fixed;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 12px;
+      width: 100%;
+    }
+
+    /* Position variants */
+    #container.top-right { top: 0; right: 0; align-items: flex-end; }
+    #container.top-left { top: 0; left: 0; align-items: flex-start; }
+    #container.bottom-right { bottom: 0; right: 0; align-items: flex-end; }
+    #container.bottom-left { bottom: 0; left: 0; align-items: flex-start; }
+
+    .toast {
+      max-width: 280px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04);
+      animation: toastIn 0.25s ease-out forwards;
+      pointer-events: none;
+    }
+    .toast.fade-out {
+      animation: toastOut 0.3s ease-in forwards;
+    }
+
+    .toast-room {
+      font-size: 9px;
+      margin-bottom: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .toast-body {
+      display: flex;
+      gap: 6px;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+    .toast-nick {
+      font-weight: 600;
+      flex-shrink: 0;
+      max-width: 70px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .toast-msg {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      opacity: 0.75;
+    }
+
+    @keyframes toastIn {
+      0% { opacity: 0; transform: translateX(20px) scale(0.95); }
+      100% { opacity: 1; transform: translateX(0) scale(1); }
+    }
+    /* Left-side variants slide from left */
+    #container.top-left .toast,
+    #container.bottom-left .toast {
+      animation-name: toastInLeft;
+    }
+    @keyframes toastInLeft {
+      0% { opacity: 0; transform: translateX(-20px) scale(0.95); }
+      100% { opacity: 1; transform: translateX(0) scale(1); }
+    }
+    @keyframes toastOut {
+      0% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(0.95); }
+    }
+  </style>
+</head>
+<body>
+  <div id="container" class="top-right"></div>
+
+  <script>
+    const container = document.getElementById('container');
+    const MAX_TOASTS = 3;
+    const TOAST_DURATION = 3000;
+
+    // Theme colors (defaults match dark theme)
+    let colors = {
+      bg: '#1e1f22',
+      text: '#f2f3f5',
+      textSecondary: '#b5bac1',
+      accent: '#5865f2',
+      border: '#3f4147',
+    };
+
+    function toastBg() {
+      return 'color-mix(in srgb, ' + colors.bg + ' 92%, transparent)';
+    }
+
+    function addToast(data) {
+      // Remove excess toasts
+      while (container.children.length >= MAX_TOASTS) {
+        container.removeChild(container.firstChild);
+      }
+
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.style.background = toastBg();
+      el.style.border = '1px solid color-mix(in srgb, ' + colors.border + ' 40%, transparent)';
+
+      el.innerHTML =
+        '<div class="toast-room" style="color:' + colors.accent + '">#' + escapeHtml(data.roomTitle || 'Unknown') + '</div>' +
+        '<div class="toast-body">' +
+          '<span class="toast-nick" style="color:' + colors.accent + '">' + escapeHtml(data.nickname || '???') + '</span>' +
+          '<span class="toast-msg" style="color:' + colors.text + '">' + escapeHtml(data.content || '') + '</span>' +
+        '</div>';
+
+      container.appendChild(el);
+
+      // Auto-remove
+      setTimeout(function() {
+        el.classList.add('fade-out');
+        setTimeout(function() { el.remove(); }, 300);
+      }, TOAST_DURATION);
+    }
+
+    function escapeHtml(str) {
+      var div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function setPosition(pos) {
+      container.className = pos || 'top-right';
+    }
+
+    // IPC listeners
+    if (window.overlayToastAPI) {
+      window.overlayToastAPI.onToast(function(data) { addToast(data); });
+      window.overlayToastAPI.onSetPosition(function(pos) { setPosition(pos); });
+      window.overlayToastAPI.onThemeUpdate(function(theme) {
+        if (theme) {
+          if (theme.bg) colors.bg = theme.bg;
+          if (theme.text) colors.text = theme.text;
+          if (theme.textSecondary) colors.textSecondary = theme.textSecondary;
+          if (theme.accentColor) colors.accent = theme.accentColor;
+          if (theme.border) colors.border = theme.border;
+        }
+      });
+    }
+  </script>
+</body>
+</html>

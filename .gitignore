@@ -1,0 +1,61 @@
+node_modules/
+dist/
+build/
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+Thumbs.db
+.turbo
+.expo/
+ios/
+android/
+*.tsbuildinfo
+coverage/
+.next/
+uploads/
+nginx/ssl/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Tools
+.bkit/
+.claude/
+.playwright-mcp/
+nul
+
+# Desktop build artifacts
+apps/desktop/dist-electron/
+apps/desktop/release/
+
+# Images (project screenshots, not source assets)
+anonchat-ui.png
+example.png
+final-verification.png
+roomlist-page.png
+verification-final.png
+appsdesktopiconsicon.ico
+tray_icon.png
+
+# Archives & binaries
+*.zip
+*.exe
+*.blockmap
+*.dll
+*.pak
+*.dat
+*.bin
+
+# Misc
+nul
+*.txt
+.gstack/
+
+# Root dev test artifacts (not part of the project)
+/screenshots/
+/task*.png

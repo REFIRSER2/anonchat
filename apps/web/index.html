@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AnonChat - Anonymous Chat</title>
+    <style>
+      #splash {
+        position: fixed; inset: 0; z-index: 9999;
+        background: #000;
+        opacity: 1;
+        transition: opacity 1s ease-out;
+      }
+      #splash.fade-out { opacity: 0; pointer-events: none; }
+      #splash-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .splash-overlay {
+        position: absolute; inset: 0;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        z-index: 1;
+      }
+      .splash-title {
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        font-size: 28px; font-weight: 700;
+        letter-spacing: 12px;
+        color: rgba(88, 166, 255, 0.9);
+        text-shadow: 0 0 20px rgba(88, 166, 255, 0.4), 0 0 60px rgba(88, 166, 255, 0.15);
+        animation: title-pulse 2s ease-in-out infinite;
+      }
+      .splash-sub {
+        font-family: 'Segoe UI', system-ui, sans-serif;
+        font-size: 11px; letter-spacing: 4px;
+        color: rgba(255, 255, 255, 0.25);
+        margin-top: 12px;
+        animation: sub-blink 1.2s ease-in-out infinite;
+      }
+      @keyframes title-pulse {
+        0%, 100% { opacity: 0.8; }
+        50% { opacity: 1; }
+      }
+      @keyframes sub-blink {
+        0%, 100% { opacity: 0.25; }
+        50% { opacity: 0.5; }
+      }
+    </style>
+  </head>
+  <body class="bg-black text-white">
+    <!-- Splash screen OUTSIDE #root so React doesn't remove it on mount -->
+    <div id="splash">
+      <canvas id="splash-canvas"></canvas>
+      <div class="splash-overlay">
+        <div class="splash-title">ANONCHAT</div>
+        <div class="splash-sub">Initializing...</div>
+      </div>
+    </div>
+    <script>
+      (function() {
+        // Electron already showed a 5-second native splash (splash.html).
+        // Skip the web-layer splash entirely to avoid double splash + timing issues.
+        if (window.electronAPI && window.electronAPI.isElectron) {
+          var splash = document.getElementById('splash');
+          if (splash) splash.remove();
+          window.__stopSplash = function() {};
+
+          // Apply theme CSS variables IMMEDIATELY before React loads.
+          // Without this, :root defaults are light theme (#FFFFFF bg, #999 text)
+          // which makes child windows (voice control/panel) render with wrong colors.
+          try {
+            var themeId = localStorage.getItem('anonchat-theme') || 'dark';
+            // Dark theme color map (most users use dark themes)
+            var darkThemes = {
+              dark: { bg:'#1e1f22', bgS:'#2b2d31', bgT:'#313338', bgE:'#383a40', t:'#f2f3f5', tS:'#b5bac1', tT:'#6d6f78', b:'#3f4147', bS:'#35373c' },
+              nord: { bg:'#2E3440', bgS:'#3B4252', bgT:'#434C5E', bgE:'#4C566A', t:'#ECEFF4', tS:'#D8DEE9', tT:'#81A1C1', b:'#4C566A', bS:'#434C5E' },
+              dracula: { bg:'#282A36', bgS:'#343746', bgT:'#3E4154', bgE:'#44475A', t:'#F8F8F2', tS:'#BFBFBF', tT:'#6272A4', b:'#44475A', bS:'#3E4154' },
+              monokai: { bg:'#272822', bgS:'#2F3029', bgT:'#3B3C35', bgE:'#49483E', t:'#F8F8F2', tS:'#CFCFC2', tT:'#75715E', b:'#49483E', bS:'#3B3C35' },
+              catppuccin: { bg:'#1E1E2E', bgS:'#28283D', bgT:'#313244', bgE:'#3B3B52', t:'#CDD6F4', tS:'#A6ADC8', tT:'#6C7086', b:'#45475A', bS:'#313244' },
+              rosepine: { bg:'#191724', bgS:'#1F1D2E', bgT:'#26233A', bgE:'#2A2740', t:'#E0DEF4', tS:'#908CAA', tT:'#6E6A86', b:'#2A2740', bS:'#26233A' },
+              ocean: { bg:'#0D1B2A', bgS:'#1B2838', bgT:'#243447', bgE:'#2C3E50', t:'#E8F1F8', tS:'#8EAEC0', tT:'#5B7A8E', b:'#2C3E50', bS:'#243447' },
+            };
+            var c = darkThemes[themeId];
+            if (c) {
+              var r = document.documentElement;
+              r.style.setProperty('--color-bg', c.bg);
+              r.style.setProperty('--color-bg-secondary', c.bgS);
+              r.style.setProperty('--color-bg-tertiary', c.bgT);
+              r.style.setProperty('--color-bg-elevated', c.bgE);
+              r.style.setProperty('--color-text', c.t);
+              r.style.setProperty('--color-text-secondary', c.tS);
+              r.style.setProperty('--color-text-tertiary', c.tT);
+              r.style.setProperty('--color-border', c.b);
+              r.style.setProperty('--color-border-secondary', c.bS);
+            }
+          } catch(e) {}
+
+          return;
+        }
+
+        var c = document.getElementById('splash-canvas');
+        if (!c) return;
+        var ctx = c.getContext('2d');
+        var w, h, t = 0, raf;
+
+        function resize() {
+          w = c.width = window.innerWidth;
+          h = c.height = window.innerHeight;
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        function draw() {
+          t += 0.008;
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+          ctx.fillRect(0, 0, w, h);
+
+          var cx = w / 2, cy = h / 2;
+          var gridSize = 40;
+          var rows = 20, cols = 28;
+          var rotAngle = t * 0.3;
+          var scale = 1 + Math.sin(t * 0.5) * 0.15;
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(rotAngle);
+          ctx.scale(scale, scale);
+
+          // Grid lines
+          var extent = Math.max(w, h);
+          for (var i = -rows; i <= rows; i++) {
+            var y = i * gridSize;
+            var alpha = Math.max(0, 0.08 - Math.abs(i) * 0.003);
+            if (i % 4 === 0) alpha += 0.04 * Math.abs(Math.sin(t + i * 0.2));
+            ctx.strokeStyle = 'rgba(88, 166, 255, ' + alpha + ')';
+            ctx.lineWidth = (i % 4 === 0) ? 1 : 0.5;
+            ctx.beginPath();
+            ctx.moveTo(-extent, y);
+            ctx.lineTo(extent, y);
+            ctx.stroke();
+          }
+          for (var j = -cols; j <= cols; j++) {
+            var x = j * gridSize;
+            var alpha2 = Math.max(0, 0.08 - Math.abs(j) * 0.003);
+            if (j % 4 === 0) alpha2 += 0.04 * Math.abs(Math.sin(t + j * 0.15));
+            ctx.strokeStyle = 'rgba(88, 166, 255, ' + alpha2 + ')';
+            ctx.lineWidth = (j % 4 === 0) ? 1 : 0.5;
+            ctx.beginPath();
+            ctx.moveTo(x, -extent);
+            ctx.lineTo(x, extent);
+            ctx.stroke();
+          }
+
+          // Intersection dots (pulsing)
+          for (var di = -6; di <= 6; di++) {
+            for (var dj = -8; dj <= 8; dj++) {
+              var dx = dj * gridSize * 2;
+              var dy = di * gridSize * 2;
+              var dist = Math.sqrt(dx * dx + dy * dy);
+              var dotAlpha = Math.max(0, 0.4 - dist * 0.001) * (0.5 + 0.5 * Math.sin(t * 2 + dist * 0.01));
+              if (dotAlpha < 0.02) continue;
+              ctx.fillStyle = 'rgba(88, 166, 255, ' + dotAlpha + ')';
+              ctx.beginPath();
+              ctx.arc(dx, dy, 1.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          ctx.restore();
+
+          // Radial vignette
+          var grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, extent * 0.6);
+          grad.addColorStop(0, 'rgba(0,0,0,0)');
+          grad.addColorStop(0.6, 'rgba(0,0,0,0.3)');
+          grad.addColorStop(1, 'rgba(0,0,0,0.85)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+
+          raf = requestAnimationFrame(draw);
+        }
+        raf = requestAnimationFrame(draw);
+
+        // Cleanup when splash is removed
+        window.__stopSplash = function() {
+          cancelAnimationFrame(raf);
+          window.removeEventListener('resize', resize);
+        };
+      })();
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

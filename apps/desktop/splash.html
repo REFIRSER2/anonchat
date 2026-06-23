@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AnonChat</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+    /* Title bar drag region (frameless window) */
+    body { -webkit-app-region: drag; }
+    #splash-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .splash-overlay {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      z-index: 1;
+    }
+    .splash-title {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 28px; font-weight: 700;
+      letter-spacing: 12px;
+      color: rgba(88, 166, 255, 0.9);
+      text-shadow: 0 0 20px rgba(88, 166, 255, 0.4), 0 0 60px rgba(88, 166, 255, 0.15);
+      animation: title-pulse 2s ease-in-out infinite;
+    }
+    .splash-sub {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 11px; letter-spacing: 4px;
+      color: rgba(255, 255, 255, 0.25);
+      margin-top: 12px;
+      animation: sub-blink 1.2s ease-in-out infinite;
+    }
+    @keyframes title-pulse {
+      0%, 100% { opacity: 0.8; }
+      50% { opacity: 1; }
+    }
+    @keyframes sub-blink {
+      0%, 100% { opacity: 0.25; }
+      50% { opacity: 0.5; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="splash-canvas"></canvas>
+  <div class="splash-overlay">
+    <div class="splash-title">ANONCHAT</div>
+    <div class="splash-sub">Initializing...</div>
+  </div>
+  <script>
+    (function() {
+      var c = document.getElementById('splash-canvas');
+      if (!c) return;
+      var ctx = c.getContext('2d');
+      var w, h, t = 0, raf;
+
+      function resize() {
+        w = c.width = window.innerWidth;
+        h = c.height = window.innerHeight;
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      function draw() {
+        t += 0.008;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+        ctx.fillRect(0, 0, w, h);
+
+        var cx = w / 2, cy = h / 2;
+        var gridSize = 40;
+        var rows = 20, cols = 28;
+        var rotAngle = t * 0.3;
+        var scale = 1 + Math.sin(t * 0.5) * 0.15;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rotAngle);
+        ctx.scale(scale, scale);
+
+        var extent = Math.max(w, h);
+        for (var i = -rows; i <= rows; i++) {
+          var y = i * gridSize;
+          var alpha = Math.max(0, 0.08 - Math.abs(i) * 0.003);
+          if (i % 4 === 0) alpha += 0.04 * Math.abs(Math.sin(t + i * 0.2));
+          ctx.strokeStyle = 'rgba(88, 166, 255, ' + alpha + ')';
+          ctx.lineWidth = (i % 4 === 0) ? 1 : 0.5;
+          ctx.beginPath();
+          ctx.moveTo(-extent, y);
+          ctx.lineTo(extent, y);
+          ctx.stroke();
+        }
+        for (var j = -cols; j <= cols; j++) {
+          var x = j * gridSize;
+          var alpha2 = Math.max(0, 0.08 - Math.abs(j) * 0.003);
+          if (j % 4 === 0) alpha2 += 0.04 * Math.abs(Math.sin(t + j * 0.15));
+          ctx.strokeStyle = 'rgba(88, 166, 255, ' + alpha2 + ')';
+          ctx.lineWidth = (j % 4 === 0) ? 1 : 0.5;
+          ctx.beginPath();
+          ctx.moveTo(x, -extent);
+          ctx.lineTo(x, extent);
+          ctx.stroke();
+        }
+
+        for (var di = -6; di <= 6; di++) {
+          for (var dj = -8; dj <= 8; dj++) {
+            var dx = dj * gridSize * 2;
+            var dy = di * gridSize * 2;
+            var dist = Math.sqrt(dx * dx + dy * dy);
+            var dotAlpha = Math.max(0, 0.4 - dist * 0.001) * (0.5 + 0.5 * Math.sin(t * 2 + dist * 0.01));
+            if (dotAlpha < 0.02) continue;
+            ctx.fillStyle = 'rgba(88, 166, 255, ' + dotAlpha + ')';
+            ctx.beginPath();
+            ctx.arc(dx, dy, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.restore();
+
+        var grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, extent * 0.6);
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(0.6, 'rgba(0,0,0,0.3)');
+        grad.addColorStop(1, 'rgba(0,0,0,0.85)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        raf = requestAnimationFrame(draw);
+      }
+      raf = requestAnimationFrame(draw);
+    })();
+  </script>
+</body>
+</html>

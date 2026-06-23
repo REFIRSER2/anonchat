@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  background: transparent;
+  height: 100%;
+  overflow: hidden;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.toast {
+  height: 100%;
+  background: var(--notif-bg, #1a1a1e);
+  border: 1px solid var(--notif-border, rgba(255,255,255,0.08));
+  border-radius: 6px;
+  padding: 12px 14px;
+  cursor: pointer;
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.03);
+  transition: background 0.15s, border-color 0.15s;
+}
+.toast:hover { background: var(--notif-bg-hover, #222228); }
+
+.avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--notif-avatar-bg, #2a2a30);
+  flex-shrink: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: #999;
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.info { flex: 1; min-width: 0; }
+.room-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 2px;
+}
+.app-label {
+  font-size: 10px;
+  color: #555;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  flex-shrink: 0;
+}
+.dot {
+  font-size: 10px;
+  color: #444;
+  flex-shrink: 0;
+}
+.room-title {
+  font-size: 11px;
+  color: #777;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sender-name {
+  font-size: 13px;
+  color: #eee;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.msg-text {
+  font-size: 12px;
+  color: #888;
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.close-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  color: #444;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  font-size: 14px;
+  padding: 0;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, background 0.15s;
+}
+.toast:hover .close-btn { opacity: 1; }
+.close-btn:hover { color: #ccc; background: rgba(255,255,255,0.08); }
+
+.toast-wrap { position: relative; height: 100%; }
+
+@keyframes slideIn {
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes slideOut {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(100%); opacity: 0; }
+}
+.toast.fade-out {
+  animation: slideOut 0.25s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+</style>
+</head>
+<body>
+<div class="toast-wrap">
+  <div class="toast" id="toast">
+    <div class="avatar" id="avatar">?</div>
+    <div class="info">
+      <div class="room-line">
+        <span class="app-label">AnonChat</span>
+        <span class="dot">&middot;</span>
+        <span class="room-title" id="roomTitle"></span>
+      </div>
+      <div class="sender-name" id="sender"></div>
+      <div class="msg-text" id="message"></div>
+    </div>
+  </div>
+  <button class="close-btn" id="closeBtn">&times;</button>
+</div>
+
+<script>
+  var toast = document.getElementById('toast');
+  var avatarEl = document.getElementById('avatar');
+  var roomTitleEl = document.getElementById('roomTitle');
+  var senderEl = document.getElementById('sender');
+  var messageEl = document.getElementById('message');
+  var closeBtn = document.getElementById('closeBtn');
+
+  toast.addEventListener('click', function(e) {
+    if (e.target === closeBtn || closeBtn.contains(e.target)) return;
+    window.notificationAPI.click();
+  });
+
+  closeBtn.addEventListener('click', function(e) {
+    e.stopPropagation();
+    window.notificationAPI.close();
+  });
+
+  function playSound(type) {
+    if (!type || type === 'none') return;
+    try {
+      var ctx = new AudioContext();
+      function tone(freq, start, dur, vol) {
+        var o = ctx.createOscillator();
+        var g = ctx.createGain();
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.type = 'sine';
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(vol, start);
+        g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+        o.start(start);
+        o.stop(start + dur);
+      }
+      var t = ctx.currentTime;
+      if (type === 'soft') {
+        tone(659, t, 0.35, 0.08);
+      } else if (type === 'bright') {
+        tone(1047, t, 0.1, 0.1);
+        tone(1319, t + 0.1, 0.1, 0.1);
+        tone(1568, t + 0.2, 0.2, 0.08);
+      } else {
+        tone(880, t, 0.15, 0.12);
+        tone(1109, t + 0.12, 0.25, 0.08);
+      }
+    } catch(e) {}
+  }
+
+  // Listen for fade-out request from main process
+  if (window.notificationAPI.onFadeOut) {
+    window.notificationAPI.onFadeOut(function() {
+      toast.classList.add('fade-out');
+    });
+  }
+
+  function applyTheme(tc) {
+    if (!tc) return;
+    var root = document.documentElement;
+    var t = document.querySelector('.toast');
+
+    // Set CSS custom properties for the toast
+    if (tc.bg) {
+      root.style.setProperty('--notif-bg', tc.bg);
+      // Lighten bg slightly for hover
+      root.style.setProperty('--notif-bg-hover', 'color-mix(in srgb, ' + tc.bg + ' 85%, white)');
+    }
+    if (tc.border) {
+      root.style.setProperty('--notif-border', tc.border);
+    }
+
+    if (tc.text) {
+      senderEl.style.color = tc.text;
+    }
+    if (tc.textSecondary) {
+      document.querySelector('.room-title').style.color = tc.textSecondary;
+      document.querySelector('.msg-text').style.color = tc.textSecondary;
+      document.querySelector('.dot').style.color = tc.textSecondary;
+      document.querySelector('.app-label').style.color = tc.textSecondary;
+    }
+    if (tc.accentColor) {
+      document.querySelector('.app-label').style.color = tc.accentColor;
+    }
+    if (tc.avatarBg || tc.bgSecondary) {
+      var avatarColor = tc.avatarBg || tc.bgSecondary;
+      avatarEl.style.background = avatarColor;
+      root.style.setProperty('--notif-avatar-bg', avatarColor);
+    }
+  }
+
+  // Listen for theme updates from main process
+  if (window.notificationAPI.onThemeUpdate) {
+    window.notificationAPI.onThemeUpdate(function(theme) {
+      applyTheme(theme);
+    });
+  }
+
+  window.notificationAPI.onData(function(data) {
+    // Apply theme colors if provided
+    if (data.themeColors) {
+      applyTheme(data.themeColors);
+    }
+
+    roomTitleEl.textContent = data.roomTitle || '';
+    senderEl.textContent = data.senderNickname || '';
+
+    if (data.type === 'text') {
+      messageEl.textContent = data.content || '';
+    } else if (data.type === 'image') {
+      messageEl.textContent = '\uD83D\uDDBC\uFE0F \uC0AC\uC9C4\uC744 \uBCF4\uB0C8\uC2B5\uB2C8\uB2E4';
+    } else if (data.type === 'video') {
+      messageEl.textContent = '\uD83C\uDFA5 \uB3D9\uC601\uC0C1\uC744 \uBCF4\uB0C8\uC2B5\uB2C8\uB2E4';
+    } else if (data.type === 'file') {
+      messageEl.textContent = '\uD83D\uDCC4 \uD30C\uC77C\uC744 \uBCF4\uB0C8\uC2B5\uB2C8\uB2E4';
+    } else {
+      messageEl.textContent = data.content || '';
+    }
+
+    if (data.avatarUrl) {
+      var img = document.createElement('img');
+      img.src = data.avatarUrl;
+      img.alt = '';
+      img.onerror = function() {
+        avatarEl.textContent = (data.senderNickname || '?')[0];
+      };
+      avatarEl.textContent = '';
+      avatarEl.appendChild(img);
+    } else {
+      avatarEl.textContent = (data.senderNickname || '?')[0];
+    }
+
+    playSound(data.soundType);
+  });
+</script>
+</body>
+</html>

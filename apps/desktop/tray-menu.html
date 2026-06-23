@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #1a1a1a;
+      color: #e0e0e0;
+      font-family: 'Segoe UI', 'Malgun Gothic', sans-serif;
+      font-size: 13px;
+      border: 1px solid #333;
+      overflow: hidden;
+      user-select: none;
+      -webkit-app-region: no-drag;
+    }
+    .menu-item {
+      display: flex;
+      align-items: center;
+      padding: 8px 16px;
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+    .menu-item:hover {
+      background: #2a2a2a;
+    }
+    .menu-item:active {
+      background: #333;
+    }
+    .separator {
+      height: 1px;
+      background: #333;
+      margin: 4px 8px;
+    }
+    .menu-item.danger { color: #f87171; }
+    .menu-item.danger:hover { background: rgba(248, 113, 113, 0.1); }
+  </style>
+</head>
+<body>
+  <div class="menu-item" id="open">열기</div>
+  <div class="menu-item" id="overlay">게임 오버레이 (Ctrl+Shift+O)</div>
+  <div class="separator"></div>
+  <div class="menu-item danger" id="quit">종료</div>
+
+  <script>
+    const { ipcRenderer } = require('electron');
+
+    document.getElementById('open').addEventListener('click', () => {
+      ipcRenderer.send('tray-menu-action', 'open');
+    });
+    document.getElementById('overlay').addEventListener('click', () => {
+      ipcRenderer.send('tray-menu-action', 'overlay');
+    });
+    document.getElementById('quit').addEventListener('click', () => {
+      ipcRenderer.send('tray-menu-action', 'quit');
+    });
+
+    // Close menu when clicking outside or pressing Escape
+    window.addEventListener('blur', () => {
+      ipcRenderer.send('tray-menu-action', 'close');
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        ipcRenderer.send('tray-menu-action', 'close');
+      }
+    });
+  </script>
+</body>
+</html>
